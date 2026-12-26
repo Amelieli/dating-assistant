@@ -9,8 +9,8 @@ venv/
 ENV/
 env/
 
-# Data files (contain personal info)
-data/*.json
+# Data files (contain personal info: other people's profiles, screenshots)
+data/
 *.log
 
 # IDE
@@ -30,6 +30,7 @@ Thumbs.db
 /tmp/
 
 # Secrets (never commit these!)
+tinder_creds.json
 **/secrets.py
 **/*_token.txt
 **/.env
@@ -41,3 +42,8 @@ build/
 
 # Node (if any frontend)
 node_modules/
+
+# Beads / Dolt files (added by bd init)
+.dolt/
+*.db
+.beads-credential-key
