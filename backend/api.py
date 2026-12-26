@@ -8,6 +8,7 @@ from orchestrator import DatingAppOrchestrator
 from filtering.filter_engine import FilterConfig
 from models.profile import Profile, MatchStatus, AppSource
 from ranking import RankingConfig, rank_profiles, get_top_matches
+from chat_api import chat_bp
 import logging
 import json
 from typing import Optional
@@ -16,12 +17,25 @@ from typing import Optional
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
 
+# Browser origins allowed to call the API cross-origin: local dev frontends
+# only. The bundled UI is served by this app itself and needs none.
+LOCAL_ORIGINS = [r"http://localhost:\d+$", r"http://127\.0\.0\.1:\d+$"]
+
 # Create Flask app
 app = Flask(__name__)
-CORS(app)
+app.register_blueprint(chat_bp)
+CORS(app, origins=LOCAL_ORIGINS)
+
+# Pick up template edits without Flask's debug reloader, which restarts the
+# process on any .py change under backend/ and drops every in-memory profile.
+app.config["TEMPLATES_AUTO_RELOAD"] = True
 
 # Initialize orchestrator (will be configured via API)
 orchestrator: Optional[DatingAppOrchestrator] = None
+
+# The orchestrator's profile stores. Kept in one place so carrying state across
+# a re-init can't drift from the stores that actually hold profiles.
+PROFILE_STORAGES = ("all_profiles", "your_likes", "incoming_likes")
 
 
 @app.route("/", methods=["GET"])
@@ -71,11 +85,32 @@ def init_orchestrator():
         )
         
         use_clip = config_data.get("use_clip", True)
+
+        # Re-initializing must not discard profiles that were already hydrated,
+        # so carry the existing storage over into the new orchestrator -- unless
+        # the caller is doing a fresh sync (e.g. a re-scrape), in which case
+        # stale profiles should be evicted rather than unioned with new data.
+        previous = orchestrator
         orchestrator = DatingAppOrchestrator(filter_config, use_clip=use_clip)
-        
+
+        preserved = 0
+        if previous:
+            # A fresh sync replaces only the profiles it owns, so re-hydrating
+            # Tinder can't evict Hinge. With `replace`, the incoming app's stale
+            # profiles are dropped; everything else is carried over untouched.
+            replace_app = AppSource(config_data["app"]) if config_data.get("replace") else None
+            for storage in PROFILE_STORAGES:
+                incoming = getattr(orchestrator, storage)
+                for key, profile in getattr(previous, storage).items():
+                    if replace_app is not None and profile.app_source == replace_app:
+                        continue
+                    incoming[key] = profile
+            preserved = len(orchestrator.all_profiles)
+
         return jsonify({
             "status": "initialized",
-            "config": config_data
+            "config": config_data,
+            "profiles_preserved": preserved,
         })
     except Exception as e:
         logger.error(f"Init failed: {e}")
@@ -146,14 +181,23 @@ def hydrate_profiles():
                     drinks=p.get("drinks"),
                 )
                 
-                # Add to orchestrator storage
+                # Add to orchestrator storage. A profile can arrive twice in one
+                # payload -- once as a match and once inside `likes_you` -- so a
+                # later INCOMING record must not downgrade an existing MUTUAL.
                 key = (profile.app_id, profile.app_source)
+                existing = orchestrator.all_profiles.get(key)
+                if existing and existing.match_status == MatchStatus.MUTUAL \
+                        and match_status != MatchStatus.MUTUAL:
+                    added_count += 1
+                    continue
+
                 orchestrator.all_profiles[key] = profile
-                
+
                 if match_status == MatchStatus.INCOMING:
                     orchestrator.incoming_likes[key] = profile
                 elif match_status == MatchStatus.MUTUAL:
                     orchestrator.your_likes[key] = profile
+                    orchestrator.incoming_likes.pop(key, None)
                 
                 added_count += 1
             except Exception as e:
@@ -560,4 +604,6 @@ if __name__ == "__main__":
     logger.info("Starting Dating App Orchestrator API...")
     logger.info("Available at: http://localhost:5001")
     logger.info("Docs: http://localhost:5001/health")
-    app.run(debug=True, host="0.0.0.0", port=5001)
+    # Local use only: no debugger, and nothing listening beyond this machine.
+    # The API serves other people's profile data and has no authentication.
+    app.run(debug=False, host="127.0.0.1", port=5001)

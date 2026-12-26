@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Dating Agent - Orchestrator</title>
+    <title>Dating Assistant</title>
     <style>
         * { margin: 0; padding: 0; box-sizing: border-box; }
         
@@ -346,13 +346,64 @@
             .two-col { grid-template-columns: 1fr; }
             .filter-bar { flex-direction: column; align-items: stretch; }
         }
+
+        /* --- Chat panel --- */
+        .chat-btn {
+            margin-top: 8px; padding: 6px 12px; width: 100%;
+            background: #ff5a5f; color: #fff; border: none;
+            border-radius: 8px; cursor: pointer; font-size: 13px;
+        }
+        .chat-btn:hover { background: #e04a4f; }
+
+        .chat-overlay {
+            position: fixed; inset: 0; background: rgba(0,0,0,.5);
+            display: flex; align-items: center; justify-content: center; z-index: 1000;
+        }
+        .chat-panel {
+            background: #fff; border-radius: 14px; width: min(560px, 92vw);
+            max-height: 82vh; display: flex; flex-direction: column; overflow: hidden;
+        }
+        .chat-head {
+            padding: 14px 18px; border-bottom: 1px solid #eee;
+            display: flex; justify-content: space-between; align-items: center;
+        }
+        .chat-head h3 { margin: 0; font-size: 16px; }
+        .chat-close { background: none; border: none; font-size: 22px; cursor: pointer; line-height: 1; }
+        .chat-body { padding: 14px 18px; overflow-y: auto; flex: 1; }
+        .chat-turn { margin-bottom: 8px; display: flex; }
+        .chat-turn.me { justify-content: flex-end; }
+        .chat-bubble {
+            max-width: 78%; padding: 8px 12px; border-radius: 14px;
+            font-size: 14px; line-height: 1.35; background: #f1f1f1;
+        }
+        .chat-turn.me .chat-bubble { background: #ff5a5f; color: #fff; }
+        .chat-role { font-size: 11px; opacity: .65; display: block; margin-bottom: 2px; }
+        .chat-suggestions {
+            padding: 12px 18px; border-top: 1px solid #eee; background: #fafafa;
+        }
+        .chat-suggestion {
+            display: block; width: 100%; text-align: left; margin-bottom: 6px;
+            padding: 9px 12px; background: #fff; border: 1px solid #ddd;
+            border-radius: 9px; cursor: pointer; font-size: 14px;
+        }
+        .chat-suggestion:hover { border-color: #ff5a5f; }
+        .chat-compose { padding: 12px 18px; border-top: 1px solid #eee; display: flex; gap: 8px; }
+        .chat-compose input {
+            flex: 1; padding: 9px 12px; border: 1px solid #ddd; border-radius: 9px; font-size: 14px;
+        }
+        .chat-compose button {
+            padding: 9px 16px; background: #ff5a5f; color: #fff; border: none;
+            border-radius: 9px; cursor: pointer;
+        }
+        .chat-compose button:disabled { opacity: .5; cursor: default; }
+        .chat-note { padding: 10px 18px; font-size: 13px; color: #666; }
     </style>
 </head>
 <body>
     <div class="container">
         <div class="header">
             <div>
-                <h1>Dating Agent Orchestrator</h1>
+                <h1>Dating Assistant</h1>
                 <p class="subtitle">Aggregate and filter profiles from Tinder, Hinge, and Match</p>
             </div>
             <div class="stats-bar">
@@ -378,6 +429,69 @@
             <button class="tab-btn" onclick="switchTab('settings')">Settings & Auth</button>
         </div>
         
+        <!-- Filters shared by the Top Matches and All Profiles tabs -->
+        <div class="filter-bar" id="sharedFilters">
+            <div class="filter-group">
+                <label>Age:</label>
+                <input type="number" id="filterMinAge" value="25" min="18" max="100">
+                <span style="color:#666;">-</span>
+                <input type="number" id="filterMaxAge" value="45" min="18" max="100">
+            </div>
+            <div class="filter-group">
+                <label>Max Distance:</label>
+                <input type="number" id="filterMaxDistance" value="50" min="1"> km
+            </div>
+            <div class="filter-group">
+                <label>Height:</label>
+                <input type="number" id="filterMinHeight" placeholder="min" min="100" max="250">
+                <span style="color:#666;">-</span>
+                <input type="number" id="filterMaxHeight" placeholder="max" min="100" max="250"> cm
+            </div>
+            <div class="filter-group">
+                <label>Job:</label>
+                <input type="text" id="filterJob" placeholder="e.g. engineer" style="width:140px;">
+            </div>
+            <div class="filter-group">
+                <label>Smoking:</label>
+                <select id="filterSmoke">
+                    <option value="any">Any</option>
+                    <option value="no" selected>No Smoking</option>
+                    <option value="yes">Smokers OK</option>
+                </select>
+            </div>
+            <div class="filter-group">
+                <label>Verified:</label>
+                <select id="filterVerified">
+                    <option value="any" selected>Any</option>
+                    <option value="yes">Verified Only</option>
+                </select>
+            </div>
+            <div class="filter-group">
+                <label>Ethnicity:</label>
+                <select id="filterEthnicity" style="width:140px;">
+                    <option value="any" selected>Any</option>
+                    <option value="asian">Asian</option>
+                    <option value="black">Black</option>
+                    <option value="hispanic">Hispanic/Latino</option>
+                    <option value="white">White</option>
+                    <option value="middle_eastern">Middle Eastern</option>
+                    <option value="native">Native American</option>
+                    <option value="pacific">Pacific Islander</option>
+                    <option value="has_ethnicity">Has Ethnicity Data</option>
+                </select>
+            </div>
+            <div class="filter-group">
+                <label>App:</label>
+                <select id="filterApp">
+                    <option value="any" selected>Any</option>
+                    <option value="tinder">Tinder</option>
+                    <option value="hinge">Hinge</option>
+                </select>
+            </div>
+            <button class="btn btn-sm" onclick="applyFilters()">Apply Filters</button>
+            <button class="btn btn-sm" style="background:#4b5563;" onclick="reloadActiveTab()">Refresh</button>
+        </div>
+
         <!-- Tab 0: Top Matches -->
         <div id="tab-top" class="tab-content">
             <div class="card" style="margin-bottom:20px;">
@@ -389,93 +503,23 @@
             <div class="filter-bar">
                 <div class="filter-group">
                     <label>Show Top:</label>
-                    <select id="topN">
+                    <select id="topN" onchange="loadTopMatches()">
                         <option value="10">10</option>
                         <option value="20" selected>20</option>
                         <option value="50">50</option>
                         <option value="100">100</option>
                     </select>
                 </div>
-                <div class="filter-group">
-                    <label>Age:</label>
-                    <input type="number" id="rankMinAge" value="25" min="18" max="100" style="width:60px;">
-                    <span style="color:#666;">-</span>
-                    <input type="number" id="rankMaxAge" value="45" min="18" max="100" style="width:60px;">
-                </div>
-                <div class="filter-group">
-                    <label>Max Distance:</label>
-                    <input type="number" id="rankMaxDistance" value="50" min="1" style="width:60px;"> km
-                </div>
-                <div class="filter-group">
-                    <label>No Smokers:</label>
-                    <select id="rankNoSmoke">
-                        <option value="true" selected>Yes</option>
-                        <option value="false">No</option>
-                    </select>
-                </div>
-                <button class="btn btn-sm" onclick="loadTopMatches()">Rank Profiles</button>
             </div>
             
             <!-- Top Matches Grid -->
             <div id="topMatchesContainer" class="profiles">
-                <div class="loading">Click "Rank Profiles" to see your top matches!</div>
+                <div class="loading">Ranking profiles...</div>
             </div>
         </div>
         
         <!-- Tab 1: Profiles -->
         <div id="tab-profiles" class="tab-content active">
-            <!-- Filter Bar -->
-            <div class="filter-bar">
-                <div class="filter-group">
-                    <label>Age:</label>
-                    <input type="number" id="filterMinAge" value="25" min="18" max="100">
-                    <span style="color:#666;">-</span>
-                    <input type="number" id="filterMaxAge" value="45" min="18" max="100">
-                </div>
-                <div class="filter-group">
-                    <label>Max Distance:</label>
-                    <input type="number" id="filterMaxDistance" value="50" min="1"> km
-                </div>
-                <div class="filter-group">
-                    <label>Smoking:</label>
-                    <select id="filterSmoke">
-                        <option value="any">Any</option>
-                        <option value="no" selected>No Smoking</option>
-                        <option value="yes">Smokers OK</option>
-                    </select>
-                </div>
-                <div class="filter-group">
-                    <label>Verified:</label>
-                    <select id="filterVerified">
-                        <option value="any" selected>Any</option>
-                        <option value="yes">Verified Only</option>
-                    </select>
-                </div>
-                <div class="filter-group">
-                    <label>Ethnicity:</label>
-                    <select id="filterEthnicity" style="width:140px;">
-                        <option value="any" selected>Any</option>
-                        <option value="asian">Asian</option>
-                        <option value="black">Black</option>
-                        <option value="hispanic">Hispanic/Latino</option>
-                        <option value="white">White</option>
-                        <option value="middle_eastern">Middle Eastern</option>
-                        <option value="native">Native American</option>
-                        <option value="pacific">Pacific Islander</option>
-                        <option value="has_ethnicity">Has Ethnicity Data</option>
-                    </select>
-                </div>
-                <div class="filter-group">
-                    <label>App:</label>
-                    <select id="filterApp">
-                        <option value="any" selected>Any</option>
-                        <option value="tinder">Tinder</option>
-                        <option value="hinge">Hinge</option>
-                    </select>
-                </div>
-                <button class="btn btn-sm" onclick="applyFilters()">Apply Filters</button>
-                <button class="btn btn-sm" style="background:#4b5563;" onclick="loadProfiles()">Refresh</button>
-            </div>
             
             <!-- Profiles Grid -->
             <div id="profilesContainer" class="profiles">
@@ -585,7 +629,10 @@
             mustNotUseDrugs: true,
             mustBeVerified: false,
             ethnicity: 'any',
-            app: 'any'
+            app: 'any',
+            minHeight: null,
+            maxHeight: null,
+            job: ''
         };
         
         // Load settings from localStorage
@@ -597,6 +644,15 @@
             document.getElementById('filterMaxDistance').value = filterSettings.maxDistance;
         }
         
+        // The tabs that show profiles, and the filter state each last rendered with.
+        const tabLoaders = {top: loadTopMatches, profiles: loadProfiles};
+        const renderedWith = {};
+        let activeTab = 'profiles';
+
+        function reloadActiveTab() {
+            tabLoaders[activeTab]();
+        }
+
         // Tab switching
         function switchTab(tabName) {
             document.querySelectorAll('.tab-btn').forEach(btn => btn.classList.remove('active'));
@@ -604,6 +660,13 @@
             
             document.querySelector(`[onclick="switchTab('${tabName}')"]`).classList.add('active');
             document.getElementById(`tab-${tabName}`).classList.add('active');
+
+            // Both profile tabs share one filter bar. A tab last rendered under
+            // different filters is stale, so re-render it to keep the two in sync.
+            activeTab = tabName;
+            const loader = tabLoaders[tabName];
+            document.getElementById('sharedFilters').classList.toggle('hidden', !loader);
+            if (loader && renderedWith[tabName] !== JSON.stringify(filterSettings)) loader();
         }
         
         // Load stats and profiles on page load
@@ -628,6 +691,7 @@
         async function loadProfiles() {
             const container = document.getElementById('profilesContainer');
             container.innerHTML = '<div class="loading">Loading profiles...</div>';
+            renderedWith.profiles = JSON.stringify(filterSettings);
             
             try {
                 const [mutualRes, incomingRes] = await Promise.all([
@@ -643,39 +707,8 @@
                     ...(incomingData.likes || []).map(p => ({...p, _type: 'like'}))
                 ];
                 
-                // Apply filters
-                if (filterSettings.ethnicity && filterSettings.ethnicity !== 'any') {
-                    if (filterSettings.ethnicity === 'has_ethnicity') {
-                        // Filter to only profiles that have ethnicity data
-                        allProfiles = allProfiles.filter(p => p.ethnicity && p.ethnicity !== 'Unknown');
-                    } else {
-                        const ethMap = {
-                            'asian': ['asian', 'east asian', 'south asian'],
-                            'black': ['black'],
-                            'hispanic': ['hispanic', 'latino', 'latina'],
-                            'white': ['white', 'caucasian'],
-                            'middle_eastern': ['middle eastern'],
-                            'native': ['native american', 'native'],
-                            'pacific': ['pacific islander', 'pacific'],
-                            'other': ['other']
-                        };
-                        const targetEths = ethMap[filterSettings.ethnicity] || [];
-                        allProfiles = allProfiles.filter(p => {
-                            const eth = (p.ethnicity || '').toLowerCase();
-                            return targetEths.some(t => eth.includes(t));
-                        });
-                    }
-                }
-                
-                if (filterSettings.app && filterSettings.app !== 'any') {
-                    allProfiles = allProfiles.filter(p => p.app_source === filterSettings.app);
-                }
-                
-                // Filter by age
-                allProfiles = allProfiles.filter(p => {
-                    if (!p.age) return true;
-                    return p.age >= filterSettings.minAge && p.age <= filterSettings.maxAge;
-                });
+                const loadedCount = allProfiles.length;
+                allProfiles = allProfiles.filter(passesFilters);
                 
                 if (allProfiles.length > 0) {
                     container.innerHTML = '';
@@ -683,6 +716,8 @@
                         const card = createProfileCard(profile);
                         container.appendChild(card);
                     });
+                } else if (loadedCount > 0) {
+                    container.innerHTML = '<div class="loading">No profiles match these filters.</div>';
                 } else {
                     container.innerHTML = '<div class="loading">No profiles yet. Run hydrate_app.py to load data!</div>';
                 }
@@ -691,6 +726,48 @@
             }
         }
         
+        const ETHNICITY_TERMS = {
+            'asian': ['asian', 'east asian', 'south asian'],
+            'black': ['black'],
+            'hispanic': ['hispanic', 'latino', 'latina'],
+            'white': ['white', 'caucasian'],
+            'middle_eastern': ['middle eastern'],
+            'native': ['native american', 'native'],
+            'pacific': ['pacific islander', 'pacific'],
+            'other': ['other']
+        };
+
+        // The hard filters, applied identically in both tabs: a profile failing any
+        // of them is left out. (Distance, smoking and verified don't exclude anyone;
+        // they flag cards in All Profiles and feed the score in Top Matches.)
+        function passesFilters(p) {
+            const f = filterSettings;
+
+            if (f.ethnicity === 'has_ethnicity') {
+                if (!p.ethnicity || p.ethnicity === 'Unknown') return false;
+            } else if (f.ethnicity && f.ethnicity !== 'any') {
+                const eth = (p.ethnicity || '').toLowerCase();
+                const terms = ETHNICITY_TERMS[f.ethnicity] || [];
+                if (!terms.some(t => eth.includes(t))) return false;
+            }
+
+            if (f.app && f.app !== 'any' && p.app_source !== f.app) return false;
+
+            // An unknown age is let through. An unknown height or job is not:
+            // asking for 180 cm or "engineer" means profiles known to match.
+            if (p.age && (p.age < f.minAge || p.age > f.maxAge)) return false;
+
+            if (f.minHeight || f.maxHeight) {
+                if (!p.height_cm) return false;
+                if (f.minHeight && p.height_cm < f.minHeight) return false;
+                if (f.maxHeight && p.height_cm > f.maxHeight) return false;
+            }
+
+            if (f.job && !(p.occupation || '').toLowerCase().includes(f.job)) return false;
+
+            return true;
+        }
+
         function applyFilters() {
             filterSettings.minAge = parseInt(document.getElementById('filterMinAge').value) || 18;
             filterSettings.maxAge = parseInt(document.getElementById('filterMaxAge').value) || 100;
@@ -699,43 +776,54 @@
             filterSettings.mustBeVerified = document.getElementById('filterVerified').value === 'yes';
             filterSettings.ethnicity = document.getElementById('filterEthnicity').value;
             filterSettings.app = document.getElementById('filterApp').value;
+            filterSettings.minHeight = parseInt(document.getElementById('filterMinHeight').value) || null;
+            filterSettings.maxHeight = parseInt(document.getElementById('filterMaxHeight').value) || null;
+            filterSettings.job = document.getElementById('filterJob').value.trim().toLowerCase();
             
-            // Re-render profiles with new filter highlighting
-            loadProfiles();
+            // Re-render the visible tab with the new filters
+            reloadActiveTab();
         }
         
+        // Larger than any profile count, so /top returns the whole ranking.
+        const EVERY_PROFILE = 1000000;
+
         async function loadTopMatches() {
             const container = document.getElementById('topMatchesContainer');
             container.innerHTML = '<div class="loading">Ranking profiles...</div>';
             
+            renderedWith.top = JSON.stringify(filterSettings);
+
             const n = parseInt(document.getElementById('topN').value) || 20;
-            const minAge = parseInt(document.getElementById('rankMinAge').value) || 25;
-            const maxAge = parseInt(document.getElementById('rankMaxAge').value) || 45;
-            const maxDistance = parseInt(document.getElementById('rankMaxDistance').value) || 50;
-            const mustNotSmoke = document.getElementById('rankNoSmoke').value === 'true';
             
             try {
                 const response = await fetch('/top', {
                     method: 'POST',
                     headers: {'Content-Type': 'application/json'},
                     body: JSON.stringify({
-                        n: n,
-                        min_age: minAge,
-                        max_age: maxAge,
-                        max_distance_km: maxDistance,
-                        must_not_smoke: mustNotSmoke
+                        // /top cuts to n before the hard filters can run, so ask for
+                        // every ranked profile and keep the top n that pass them.
+                        n: EVERY_PROFILE,
+                        min_age: filterSettings.minAge,
+                        max_age: filterSettings.maxAge,
+                        max_distance_km: filterSettings.maxDistance,
+                        must_not_smoke: filterSettings.mustNotSmoke,
+                        must_be_verified: filterSettings.mustBeVerified
                     })
                 });
                 
                 const data = await response.json();
-                const profiles = data.profiles || [];
+                const ranked = data.profiles || [];
+                const profiles = ranked.filter(passesFilters).slice(0, n);
                 
                 if (profiles.length > 0) {
                     container.innerHTML = '';
-                    profiles.forEach(profile => {
-                        const card = createRankedProfileCard(profile);
+                    profiles.forEach((profile, i) => {
+                        // Rank within the filtered list, not among every profile
+                        const card = createRankedProfileCard({...profile, _rank: i + 1});
                         container.appendChild(card);
                     });
+                } else if (ranked.length > 0) {
+                    container.innerHTML = '<div class="loading">No profiles match these filters.</div>';
                 } else {
                     container.innerHTML = '<div class="loading">No profiles found. Load data first!</div>';
                 }
@@ -936,9 +1024,22 @@
                     </div>
                     
                     <div class="profile-bio">${profile.bio || ''}</div>
+                    ${profile.app_id ? `
+                        <button class="chat-btn" data-app-id="${profile.app_id}" data-name="${(profile.name || 'Unknown').replace(/"/g, '&quot;')}">
+                            💬 Message
+                        </button>
+                    ` : ''}
                 </div>
             `;
-            
+
+            const chatBtn = card.querySelector('.chat-btn');
+            if (chatBtn) {
+                chatBtn.addEventListener('click', (event) => {
+                    event.stopPropagation();
+                    openChat(chatBtn.dataset.appId, chatBtn.dataset.name);
+                });
+            }
+
             return card;
         }
         
@@ -1041,6 +1142,107 @@
         function showStatus(elementId, message, type) {
             const element = document.getElementById(elementId);
             element.innerHTML = `<div class="status ${type}">${message}</div>`;
+        }
+
+        // --- Chat panel -------------------------------------------------
+        // Sits on top of the dashboard so a profile card can open a thread
+        // without leaving the page. Suggestions come from the same pipeline
+        // the CLI uses: /chat/<app_id>.
+        function openChat(appId, name) {
+            const overlay = document.createElement('div');
+            overlay.className = 'chat-overlay';
+            overlay.innerHTML = `
+                <div class="chat-panel">
+                    <div class="chat-head">
+                        <h3>${name}</h3>
+                        <button class="chat-close" aria-label="Close">&times;</button>
+                    </div>
+                    <div class="chat-body"><p class="chat-note">Loading…</p></div>
+                    <div class="chat-suggestions"></div>
+                    <div class="chat-compose">
+                        <input type="text" placeholder="Write a message…" />
+                        <button disabled>Send</button>
+                    </div>
+                </div>`;
+            document.body.appendChild(overlay);
+
+            const close = () => overlay.remove();
+            overlay.addEventListener('click', (e) => { if (e.target === overlay) close(); });
+            overlay.querySelector('.chat-close').addEventListener('click', close);
+
+            const body = overlay.querySelector('.chat-body');
+            const suggestions = overlay.querySelector('.chat-suggestions');
+            const input = overlay.querySelector('.chat-compose input');
+            const button = overlay.querySelector('.chat-compose button');
+
+            input.addEventListener('input', () => {
+                button.disabled = input.value.trim().length === 0;
+            });
+
+            function renderTurns(turns) {
+                if (!turns.length) {
+                    body.innerHTML = '<p class="chat-note">No messages yet.</p>';
+                    return;
+                }
+                body.innerHTML = turns.map((t) => `
+                    <div class="chat-turn ${t.is_from_me ? 'me' : ''}">
+                        <div class="chat-bubble">
+                            <span class="chat-role">${t.is_from_me ? 'You' : name}</span>
+                            ${t.text.replace(/</g, '&lt;')}
+                        </div>
+                    </div>`).join('');
+                body.scrollTop = body.scrollHeight;
+            }
+
+            async function load() {
+                try {
+                    const res = await fetch(`/chat/${encodeURIComponent(appId)}`);
+                    const data = await res.json();
+                    if (!res.ok) {
+                        body.innerHTML = `<p class="chat-note">${data.error || 'Could not load thread'}</p>`;
+                        return;
+                    }
+                    renderTurns(data.turns || []);
+                    suggestions.innerHTML = '';
+                    if (!data.awaits_reply) {
+                        suggestions.innerHTML = '<p class="chat-note">You spoke last — no suggestions.</p>';
+                        return;
+                    }
+                    (data.suggestions || []).forEach((text) => {
+                        const btn = document.createElement('button');
+                        btn.className = 'chat-suggestion';
+                        btn.textContent = text;
+                        btn.addEventListener('click', () => {
+                            input.value = text;
+                            button.disabled = false;
+                        });
+                        suggestions.appendChild(btn);
+                    });
+                } catch (err) {
+                    body.innerHTML = `<p class="chat-note">Error: ${err.message}</p>`;
+                }
+            }
+
+            button.addEventListener('click', async () => {
+                const text = input.value.trim();
+                if (!text) return;
+                button.disabled = true;
+                try {
+                    const res = await fetch(`/chat/${encodeURIComponent(appId)}/send`, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ text }),
+                    });
+                    const data = await res.json();
+                    if (!res.ok) throw new Error(data.error || 'Send failed');
+                    input.value = '';
+                    await load();
+                } catch (err) {
+                    suggestions.innerHTML = `<p class="chat-note">${err.message}</p>`;
+                }
+            });
+
+            load();
         }
     </script>
 </body>
