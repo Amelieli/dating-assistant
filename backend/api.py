@@ -9,6 +9,8 @@ from filtering.filter_engine import FilterConfig
 from models.profile import Profile, MatchStatus, AppSource
 from ranking import RankingConfig, rank_profiles, get_top_matches
 from chat_api import chat_bp
+from swipe_api import swipe_bp
+from state_store import load_state, save_state
 import logging
 import json
 from typing import Optional
@@ -24,11 +26,35 @@ LOCAL_ORIGINS = [r"http://localhost:\d+$", r"http://127\.0\.0\.1:\d+$"]
 # Create Flask app
 app = Flask(__name__)
 app.register_blueprint(chat_bp)
+app.register_blueprint(swipe_bp)
 CORS(app, origins=LOCAL_ORIGINS)
 
 # Pick up template edits without Flask's debug reloader, which restarts the
 # process on any .py change under backend/ and drops every in-memory profile.
 app.config["TEMPLATES_AUTO_RELOAD"] = True
+
+
+@app.before_request
+def _restore_on_bounce():
+    """Lazy-restore state from disk when the process bounced.
+
+    The state file is written on every mutation but *only* loaded inside
+    ``POST /init``. The dashboard never calls /init, so after a restart
+    every endpoint returns "Orchestrator not initialized". This hook
+    catches that gap: the first real request auto-restores from the
+    snapshot file, and every subsequent request is a no-op.
+    """
+    global orchestrator
+    if orchestrator is not None:
+        return
+    try:
+        orchestrator = DatingAppOrchestrator(FilterConfig(), use_clip=True)
+        restored = load_state(orchestrator)
+        if restored:
+            logger.info("Lazy-restored %d profiles from snapshot", restored)
+    except Exception:
+        pass  # No snapshot file yet — /init will handle a fresh setup
+
 
 # Initialize orchestrator (will be configured via API)
 orchestrator: Optional[DatingAppOrchestrator] = None
@@ -106,6 +132,15 @@ def init_orchestrator():
                         continue
                     incoming[key] = profile
             preserved = len(orchestrator.all_profiles)
+        else:
+            # Cold start: restore whatever we persisted before the restart so a
+            # re-init (or a process bounce) doesn't silently blank the dashboard.
+            restored = load_state(orchestrator)
+            preserved = len(orchestrator.all_profiles)
+            if restored:
+                logger.info(f"Restored {restored} profiles from state file")
+
+        save_state(orchestrator)
 
         return jsonify({
             "status": "initialized",
@@ -204,6 +239,9 @@ def hydrate_profiles():
                 logger.warning(f"Failed to add profile: {e}")
                 continue
         
+        if added_count:
+            save_state(orchestrator)
+
         return jsonify({
             "status": "hydrated",
             "profiles_added": added_count,
@@ -251,6 +289,7 @@ def sync_data():
     try:
         logger.info("Starting sync...")
         stats = orchestrator.sync_all_apps()
+        save_state(orchestrator)
         
         return jsonify({
             "status": "synced",
@@ -405,6 +444,7 @@ def refresh_new_data():
     
     try:
         changes = orchestrator.refresh_new_data()
+        save_state(orchestrator)
         
         return jsonify({
             "status": "refreshed",
