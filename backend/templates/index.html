@@ -511,6 +511,11 @@
                         <option value="100">100</option>
                     </select>
                 </div>
+                <div class="filter-group">
+                    <button class="btn" style="background:#ff5a5f" id="swipeTop20Btn" onclick="swipeTop20()">
+                        ⚡ Swipe Right on Top 20
+                    </button>
+                </div>
             </div>
             
             <!-- Top Matches Grid -->
@@ -1226,6 +1231,47 @@
                     ).join('<br>');
             } catch (e) {
                 box.textContent = 'Swipe failed: ' + e.message;
+            }
+        }
+
+        async function swipeTop20() {
+            // Collect profile IDs from currently rendered cards in the Top 20 tab
+            const container = document.getElementById('topMatchesContainer');
+            const cards = container.querySelectorAll('.profile-card');
+            const ids = [];
+            cards.forEach(card => {
+                const btn = card.querySelector('.chat-btn');
+                if (btn && btn.dataset.appId) {
+                    ids.push(btn.dataset.appId);
+                }
+            });
+
+            if (ids.length === 0) {
+                alert('No profiles in the Top 20 tab. Load rankings first.');
+                return;
+            }
+
+            if (!confirm(`Swipe right on all ${ids.length} profiles in the Top 20? This sends real likes.`)) return;
+
+            const btn = document.getElementById('swipeTop20Btn');
+            const orig = btn.textContent;
+            btn.textContent = '⏳ Swiping...';
+            btn.disabled = true;
+
+            try {
+                const r = await fetch('/swipe/top20', {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify({ids: ids, commit: true})
+                });
+                const d = await r.json();
+                if (d.error) { alert(d.error); return; }
+                alert(`Swiped ${d.liked} of ${d.asked}. ${d.matched} instant matches!`);
+            } catch (e) {
+                alert('Swipe failed: ' + e.message);
+            } finally {
+                btn.textContent = orig;
+                btn.disabled = false;
             }
         }
 
