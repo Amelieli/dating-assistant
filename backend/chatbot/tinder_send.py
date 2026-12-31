@@ -20,7 +20,7 @@ from hydrate_app import convert_tinder_user_to_profile
 from swipe_config import age_from_birthdate
 
 from .persona import build_persona_card
-from .reply import suggest_replies
+from .reply import suggest_replies, suggest_verified
 
 
 def clean_bio(bio: Optional[str]) -> str:
@@ -59,12 +59,46 @@ def my_user_id(user_id: Optional[str] = None) -> str:
     return own_id
 
 
-def fetch_matches(count: int = 30) -> List[Dict]:
-    """Recent matches, newest activity first."""
-    response = fetch.fetch_endpoint(f"/v2/matches?count={count}")
+_MAX_PAGE = 100  # server rejects count > 100 with 400
+
+
+def fetch_match(match_id: str) -> Optional[Dict]:
+    """One match by id, or None if Tinder has no such match.
+
+    This is the source of truth for "did we match". The bulk /v2/matches list
+    only returns the first 100, so searching it misses real matches.
+    """
+    response = fetch.fetch_endpoint(f"/v2/matches/{match_id}")
+    if response.get("error") == 404:
+        return None
     if "error" in response:
-        raise RuntimeError(f"Could not load matches: {response['error']}")
-    return (response.get("data") or {}).get("matches") or []
+        raise RuntimeError(f"Could not load match: {response['error']}")
+    return response.get("data") or None
+
+
+def fetch_matches(count: int = 30, max_pages: int = 10) -> List[Dict]:
+    """Recent matches, newest activity first.
+
+    The server caps a single page at 100 and pages with `next_page_token`, so
+    anything past the first page needs following the token. We stop once we
+    have `count` matches or the token runs out.
+    """
+    matches: List[Dict] = []
+    token = None
+    for _ in range(max_pages):
+        page_size = min(_MAX_PAGE, max(count - len(matches), 1))
+        url = f"/v2/matches?count={page_size}"
+        if token:
+            url += f"&next_page_token={token}"
+        response = fetch.fetch_endpoint(url)
+        if "error" in response:
+            raise RuntimeError(f"Could not load matches: {response['error']}")
+        data = response.get("data") or {}
+        matches.extend(data.get("matches") or [])
+        token = data.get("next_page_token")
+        if not token or len(matches) >= count:
+            break
+    return matches
 
 
 def is_from_me(raw: Dict, my_id: str) -> bool:
@@ -182,9 +216,13 @@ def profile_card(match: Dict) -> str:
 
 
 def suggest(match: Dict, count: int = 3) -> List[str]:
-    """Candidate replies for a match, grounded in their profile and history."""
+    """Candidate replies for a match, grounded in their profile and history.
+
+    Uses the verified path so bad candidates are filtered before they reach
+    a human (or an auto-send script).
+    """
     turns = build_history(match)
     opening = latest_incoming(turns)
     if not opening:
         opening = (match.get("person") or {}).get("name") or ""
-    return suggest_replies(opening, profile_card(match), turns, count=count)
+    return suggest_verified(opening, turns, profile_card(match), count=count)

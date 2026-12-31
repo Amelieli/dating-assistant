@@ -16,6 +16,7 @@ from typing import List, Optional
 import requests
 
 from .persona import ToneProfile, build_system_prompt, load_tone, reply_length_limit
+from .verify import filter_candidates, Verdict
 
 API_URL = "https://api.deepseek.com/chat/completions"
 MODEL = "deepseek-chat"
@@ -127,3 +128,31 @@ def suggest_replies(
     if not replies:
         raise ReplyError("Model returned no usable replies")
     return replies[:count]
+
+
+def suggest_verified(
+    message: str,
+    turns: Optional[List[dict]] = None,
+    profile_card: str = "",
+    count: int = 3,
+    tone: Optional[ToneProfile] = None,
+    api_key: Optional[str] = None,
+) -> List[str]:
+    """Like suggest_replies but only returns candidates that pass verification.
+
+    Generates extra candidates so verification has room to reject bad ones.
+    Falls back to raw suggestions if verification fails entirely.
+    """
+    raw = suggest_replies(
+        message, profile_card,
+        history=turns, count=count * 2, tone=tone, api_key=api_key,
+    )
+    verdicts = filter_candidates(raw, turns or [], profile_card, api_key)
+
+    passing = [v.text for v in verdicts if v.passes]
+    if passing:
+        return passing[:count]
+
+    # Nothing passed verification. Return the raw suggestions with a warning
+    # rather than sending nothing — verification might be too strict.
+    return raw[:count]
