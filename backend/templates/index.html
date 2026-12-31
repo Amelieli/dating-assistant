@@ -928,12 +928,25 @@
                     </div>
                     
                     <div class="profile-bio">${profile.bio || ''}</div>
+                    ${profile.app_id ? `
+                        <button class="chat-btn" data-app-id="${profile.app_id}" data-name="${(profile.name || 'Unknown').replace(/"/g, '&quot;')}">
+                            💬 Message
+                        </button>
+                    ` : ''}
                 </div>
             `;
-            
+
+            const chatBtn = card.querySelector('.chat-btn');
+            if (chatBtn) {
+                chatBtn.addEventListener('click', (event) => {
+                    event.stopPropagation();
+                    openChat(chatBtn.dataset.appId, chatBtn.dataset.name);
+                });
+            }
+
             return card;
         }
-        
+
         function createProfileCard(profile) {
             const card = document.createElement('div');
             card.className = 'profile-card';
