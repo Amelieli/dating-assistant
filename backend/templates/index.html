@@ -367,14 +367,14 @@
             padding: 14px 18px; border-bottom: 1px solid #eee;
             display: flex; justify-content: space-between; align-items: center;
         }
-        .chat-head h3 { margin: 0; font-size: 16px; }
+        .chat-head h3 { margin: 0; font-size: 16px; color: #000; font-weight: 700; }
         .chat-close { background: none; border: none; font-size: 22px; cursor: pointer; line-height: 1; }
         .chat-body { padding: 14px 18px; overflow-y: auto; flex: 1; }
         .chat-turn { margin-bottom: 8px; display: flex; }
         .chat-turn.me { justify-content: flex-end; }
         .chat-bubble {
             max-width: 78%; padding: 8px 12px; border-radius: 14px;
-            font-size: 14px; line-height: 1.35; background: #f1f1f1;
+            font-size: 14px; line-height: 1.35; background: #2f6fed; color: #fff;
         }
         .chat-turn.me .chat-bubble { background: #ff5a5f; color: #fff; }
         .chat-role { font-size: 11px; opacity: .65; display: block; margin-bottom: 2px; }
@@ -427,6 +427,7 @@
             <button class="tab-btn" onclick="switchTab('top')" id="tab-btn-top">Top 20 Matches</button>
             <button class="tab-btn active" onclick="switchTab('profiles')">All Profiles</button>
             <button class="tab-btn" onclick="switchTab('settings')">Settings & Auth</button>
+            <button class="tab-btn" onclick="runDiscovery()" id="tab-btn-discovery" style="background:#f59e0b;color:#000;">🔍 Run Discovery</button>
         </div>
         
         <!-- Filters shared by the Top Matches and All Profiles tabs -->
@@ -615,6 +616,23 @@
                     </div>
                 </div>
                 <button class="btn" onclick="saveSettings()">Save Settings</button>
+            </div>
+
+            <!-- Manual swipe: you trigger it, nothing runs on a timer -->
+            <div class="card" style="margin-top:20px">
+                <h2>Swipe Right</h2>
+                <p class="subtitle">
+                    Likes the people who already liked you. Nothing is sent until you press it,
+                    and the gaps are jittered (3-9s, plus an occasional longer pause) so the
+                    pattern doesn't look like a bot.
+                </p>
+                <div class="form-group">
+                    <label for="swipeCount">How many to swipe right</label>
+                    <input type="number" id="swipeCount" min="1" max="60" value="5">
+                </div>
+                <button class="btn" onclick="swipePlan()">Preview</button>
+                <button class="btn" style="background:#2f6fed" onclick="swipeRun()">Swipe Right</button>
+                <div id="swipeResult" style="margin-top:12px;font-size:13px"></div>
             </div>
         </div>
     </div>
@@ -948,7 +966,11 @@
             
             const photos = profile.photo_urls || [];
             const badgeClass = profile._type === 'match' ? 'badge-match' : 'badge-like';
-            const badgeText = profile._type === 'match' ? 'MATCH' : 'LIKES YOU';
+            // "MATCH" is only honest once we've actually swiped right on them
+            // (match_status === 'mutual'). Anything else is a like sitting there.
+            const badgeText = profile._type === 'match'
+                ? (profile.match_status === 'mutual' ? 'MATCH' : 'PENDING')
+                : 'LIKES YOU';
             const appBadge = profile.app_source === 'hinge' ? '<span style="background:#ff6b6b;padding:2px 6px;border-radius:4px;font-size:10px;margin-left:5px;">HINGE</span>' : '<span style="background:#ff7854;padding:2px 6px;border-radius:4px;font-size:10px;margin-left:5px;">TINDER</span>';
             
             // Create photo collage HTML
@@ -1024,7 +1046,7 @@
                     </div>
                     
                     <div class="profile-bio">${profile.bio || ''}</div>
-                    ${profile.app_id ? `
+                    ${profile.app_id && profile.match_status === 'mutual' ? `
                         <button class="chat-btn" data-app-id="${profile.app_id}" data-name="${(profile.name || 'Unknown').replace(/"/g, '&quot;')}">
                             💬 Message
                         </button>
@@ -1125,7 +1147,75 @@
                 alert('Token saved! Use it in tinder_fetcher_v2.py');
             }
         }
+
+        // ---- Discovery automation ----
+        async function runDiscovery() {
+            const btn = document.getElementById('tab-btn-discovery');
+            const orig = btn.textContent;
+            btn.textContent = '⏳ Running...';
+            btn.disabled = true;
+            try {
+                const r = await fetch('/discovery/run', { method: 'POST' });
+                const data = await r.json();
+                if (r.ok) {
+                    alert(`Discovery done! Sent: ${data.sent}, Skipped: ${data.skipped}`);
+                } else {
+                    alert('Discovery failed: ' + (data.error || 'unknown'));
+                }
+            } catch (e) {
+                alert('Network error: ' + e.message);
+            } finally {
+                btn.textContent = orig;
+                btn.disabled = false;
+            }
+        }
         
+        // ---- Manual swipe (you trigger it; backend sends nothing without commit) ----
+        function swipeCount() {
+            const n = parseInt(document.getElementById('swipeCount').value) || 5;
+            return Math.max(1, Math.min(60, n));
+        }
+
+        async function swipePlan() {
+            const box = document.getElementById('swipeResult');
+            box.textContent = 'Loading plan...';
+            try {
+                const r = await fetch('/swipe/plan', {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify({limit: swipeCount()})
+                });
+                const d = await r.json();
+                if (d.error) { box.textContent = d.error; return; }
+                box.innerHTML = `<strong>${d.count} in the plan</strong> (nothing sent):<br>` +
+                    d.people.map(p => `• ${p.name || p.id}`).join('<br>');
+            } catch (e) {
+                box.textContent = 'Could not load plan: ' + e.message;
+            }
+        }
+
+        async function swipeRun() {
+            const n = swipeCount();
+            if (!confirm(`Swipe right on ${n} profile${n === 1 ? '' : 's'}? This actually sends likes.`)) return;
+            const box = document.getElementById('swipeResult');
+            box.textContent = 'Sending likes (this takes a while - paced)...';
+            try {
+                const r = await fetch('/swipe/run', {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify({limit: n, commit: true})
+                });
+                const d = await r.json();
+                if (d.error) { box.textContent = d.error; return; }
+                box.innerHTML = `<strong>${d.liked} liked</strong>, ${d.matched} matched<br>` +
+                    (d.results || []).map(x =>
+                        `• ${x.name || x.id}: ${x.ok ? (x.matched ? 'MATCH' : 'liked') : 'failed'}`
+                    ).join('<br>');
+            } catch (e) {
+                box.textContent = 'Swipe failed: ' + e.message;
+            }
+        }
+
         function saveSettings() {
             filterSettings = {
                 minAge: parseInt(document.getElementById('settingMinAge').value) || 18,
@@ -1222,6 +1312,14 @@
                     body.innerHTML = `<p class="chat-note">Error: ${err.message}</p>`;
                 }
             }
+
+            // Enter sends, same as the button. Shift+Enter and IME composition are left alone.
+            input.addEventListener('keydown', (e) => {
+                if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) {
+                    e.preventDefault();
+                    if (!button.disabled) button.click();
+                }
+            });
 
             button.addEventListener('click', async () => {
                 const text = input.value.trim();

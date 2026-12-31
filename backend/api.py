@@ -10,6 +10,7 @@ from models.profile import Profile, MatchStatus, AppSource
 from ranking import RankingConfig, rank_profiles, get_top_matches
 from chat_api import chat_bp
 from swipe_api import swipe_bp
+from discovery_api import discovery_bp
 from state_store import load_state, save_state
 import logging
 import json
@@ -27,6 +28,7 @@ LOCAL_ORIGINS = [r"http://localhost:\d+$", r"http://127\.0\.0\.1:\d+$"]
 app = Flask(__name__)
 app.register_blueprint(chat_bp)
 app.register_blueprint(swipe_bp)
+app.register_blueprint(discovery_bp)
 CORS(app, origins=LOCAL_ORIGINS)
 
 # Pick up template edits without Flask's debug reloader, which restarts the
@@ -188,6 +190,7 @@ def hydrate_profiles():
         profiles_data = data.get("profiles", [])
         
         added_count = 0
+        distance_refreshed = 0
         for p in profiles_data:
             try:
                 # Convert to Profile object
@@ -221,6 +224,15 @@ def hydrate_profiles():
                 # later INCOMING record must not downgrade an existing MUTUAL.
                 key = (profile.app_id, profile.app_source)
                 existing = orchestrator.all_profiles.get(key)
+
+                # Distance is relative to where *we* are, so it goes stale the
+                # moment you travel. A re-pull must refresh it on profiles we
+                # already have, even when the new record is a lower-status
+                # (INCOMING) echo of a MUTUAL we already hold.
+                if existing and profile.distance_km is not None:
+                    existing.distance_km = profile.distance_km
+                    distance_refreshed += 1
+
                 if existing and existing.match_status == MatchStatus.MUTUAL \
                         and match_status != MatchStatus.MUTUAL:
                     added_count += 1
@@ -239,12 +251,13 @@ def hydrate_profiles():
                 logger.warning(f"Failed to add profile: {e}")
                 continue
         
-        if added_count:
+        if added_count or distance_refreshed:
             save_state(orchestrator)
 
         return jsonify({
             "status": "hydrated",
             "profiles_added": added_count,
+            "distance_refreshed": distance_refreshed,
             "total_profiles": len(orchestrator.all_profiles),
         })
     except Exception as e:
