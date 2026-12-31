@@ -11,6 +11,7 @@ to the model and what comes back.
 
 import json
 import os
+from datetime import date
 from typing import List, Optional
 
 import requests
@@ -22,6 +23,12 @@ API_URL = "https://api.deepseek.com/chat/completions"
 MODEL = "deepseek-chat"
 TIMEOUT = 60
 HISTORY_TURNS = 30  # recent messages sent to the model as context
+
+
+def _is_nye() -> bool:
+    """True from Dec 30 through Jan 2 so NYE questions have a few days of runway."""
+    today = date.today()
+    return (today.month == 12 and today.day >= 30) or (today.month == 1 and today.day <= 2)
 
 
 class ReplyError(RuntimeError):
@@ -57,7 +64,7 @@ def _transcript(history: Optional[List[dict]], limit: int = HISTORY_TURNS) -> st
     )
 
 
-def _discovery_hint(history: Optional[List[dict]]) -> str:
+def _discovery_hint(history: Optional[List[dict]], nye: bool = False) -> str:
     """Return a hint about what discovery goals are still open.
 
     Scans the conversation for signals that the three goals have been met:
@@ -65,13 +72,20 @@ def _discovery_hint(history: Optional[List[dict]]) -> str:
     2. What from your profile caught their attention
     3. What would be a dealbreaker
 
+    When `nye` is True, New Year's Eve questions take priority.
     Returns a short string the model can use to nudge the conversation.
     """
     if not history:
-        return (
+        base = (
             "- This is an early conversation. Ask one playful question to learn "
             "what they're actually looking for on here. Keep it light."
         )
+        if nye:
+            base += (
+                "\n- It's New Year's Eve! Ask how theirs is going OR what their "
+                "goal for the new year is. Pick ONE."
+            )
+        return base
 
     all_text = " ".join(t.get("text", "") for t in history).lower()
 
@@ -88,11 +102,24 @@ def _discovery_hint(history: Optional[List[dict]]) -> str:
         "dealbreaker", "deal breaker", "turn off", "red flag",
         "can't stand", "hate when", "never date", "won't date",
     ))
+    # NYE already covered?
+    nye_covered = any(phrase in all_text for phrase in (
+        "new year", "resolution", "goal for", "2027", "nye",
+        "new year's",
+    ))
 
-    if looking_for and attracted_by and dealbreaker:
+    if looking_for and attracted_by and dealbreaker and (not nye or nye_covered):
         return "- You've covered the big questions. Keep it fun and flirty, no more discovery."
 
     hints = []
+
+    # NYE questions take priority if enabled and not covered
+    if nye and not nye_covered:
+        hints.append("- It's New Year's Eve! Weave in ONE of these naturally:")
+        hints.append("  1. How is your New Year's Eve going?")
+        hints.append("  2. What's your goal for the new year?")
+        hints.append("- Pick whichever fits the vibe. Do NOT ask both.")
+
     if not looking_for:
         hints.append("- Try to naturally learn what they're looking for on Tinder.")
     if not attracted_by:
@@ -152,7 +179,7 @@ def suggest_replies(
     # The caller sets these to avoid repeating questions across turns.
     parts.append(
         "Discovery notes (weave in naturally, do NOT rapid-fire):\n"
-        + _discovery_hint(history)
+        + _discovery_hint(history, nye=_is_nye())
     )
 
     limit = reply_length_limit(tone)
