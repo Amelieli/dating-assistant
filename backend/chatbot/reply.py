@@ -57,6 +57,53 @@ def _transcript(history: Optional[List[dict]], limit: int = HISTORY_TURNS) -> st
     )
 
 
+def _discovery_hint(history: Optional[List[dict]]) -> str:
+    """Return a hint about what discovery goals are still open.
+
+    Scans the conversation for signals that the three goals have been met:
+    1. What they're looking for on Tinder
+    2. What from your profile caught their attention
+    3. What would be a dealbreaker
+
+    Returns a short string the model can use to nudge the conversation.
+    """
+    if not history:
+        return (
+            "- This is an early conversation. Ask one playful question to learn "
+            "what they're actually looking for on here. Keep it light."
+        )
+
+    all_text = " ".join(t.get("text", "") for t in history).lower()
+
+    looking_for = any(phrase in all_text for phrase in (
+        "looking for", "on here", "why tinder", "what i want",
+        "my type", "looking to", "here for",
+    ))
+    attracted_by = any(phrase in all_text for phrase in (
+        "your profile", "your bio", "caught my", "your smile",
+        "your picture", "your photo", "swiped right", "matched",
+        "noticed you", "why i liked",
+    ))
+    dealbreaker = any(phrase in all_text for phrase in (
+        "dealbreaker", "deal breaker", "turn off", "red flag",
+        "can't stand", "hate when", "never date", "won't date",
+    ))
+
+    if looking_for and attracted_by and dealbreaker:
+        return "- You've covered the big questions. Keep it fun and flirty, no more discovery."
+
+    hints = []
+    if not looking_for:
+        hints.append("- Try to naturally learn what they're looking for on Tinder.")
+    if not attracted_by:
+        hints.append("- Find out what from your profile caught their eye.")
+    if not dealbreaker:
+        hints.append("- Probe gently for what would be a dealbreaker for them.")
+
+    hints.append("- Do NOT ask all of these at once. Pick ONE for this message.")
+    return "\n".join(hints)
+
+
 def _clean(raw: str) -> List[str]:
     """Split a numbered list response into individual replies."""
     lines = []
@@ -100,6 +147,14 @@ def suggest_replies(
         parts.append(f"About the person you are replying to:\n{profile_card}")
     parts.append(f"Conversation so far:\n{_transcript(history)}")
     parts.append(f"Their latest message:\n{message.strip()}")
+
+    # Stage-aware hint: what we still need to learn from this person.
+    # The caller sets these to avoid repeating questions across turns.
+    parts.append(
+        "Discovery notes (weave in naturally, do NOT rapid-fire):\n"
+        + _discovery_hint(history)
+    )
+
     limit = reply_length_limit(tone)
     parts.append(
         f"Write {count} different replies to that message, in this person's voice. "
