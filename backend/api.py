@@ -11,6 +11,7 @@ from ranking import RankingConfig, rank_profiles, get_top_matches
 from chat_api import chat_bp
 from swipe_api import swipe_bp
 from discovery_api import discovery_bp
+from bio_api import bio_bp
 from state_store import load_state, save_state
 import logging
 import json
@@ -29,6 +30,7 @@ app = Flask(__name__)
 app.register_blueprint(chat_bp)
 app.register_blueprint(swipe_bp)
 app.register_blueprint(discovery_bp)
+app.register_blueprint(bio_bp)
 CORS(app, origins=LOCAL_ORIGINS)
 
 # Pick up template edits without Flask's debug reloader, which restarts the
