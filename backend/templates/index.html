@@ -489,6 +489,16 @@
                     <option value="hinge">Hinge</option>
                 </select>
             </div>
+            <div class="filter-group">
+                <label>List:</label>
+                <select id="filterList">
+                    <option value="any" selected>Any</option>
+                    <option value="likes">Likes (who liked you)</option>
+                    <option value="matches">Matches</option>
+                    <option value="recs">Recs (deck suggestions)</option>
+                    <option value="top_picks">Top picks</option>
+                </select>
+            </div>
             <button class="btn btn-sm" onclick="applyFilters()">Apply Filters</button>
             <button class="btn btn-sm" style="background:#4b5563;" onclick="reloadActiveTab()">Refresh</button>
         </div>
@@ -776,6 +786,8 @@
 
             if (f.app && f.app !== 'any' && p.app_source !== f.app) return false;
 
+            if (f.list && f.list !== 'any' && !(p.lists || []).includes(f.list)) return false;
+
             // An unknown age is let through. An unknown height or job is not:
             // asking for 180 cm or "engineer" means profiles known to match.
             if (p.age && (p.age < f.minAge || p.age > f.maxAge)) return false;
@@ -799,6 +811,7 @@
             filterSettings.mustBeVerified = document.getElementById('filterVerified').value === 'yes';
             filterSettings.ethnicity = document.getElementById('filterEthnicity').value;
             filterSettings.app = document.getElementById('filterApp').value;
+            filterSettings.list = document.getElementById('filterList').value;
             filterSettings.minHeight = parseInt(document.getElementById('filterMinHeight').value) || null;
             filterSettings.maxHeight = parseInt(document.getElementById('filterMaxHeight').value) || null;
             filterSettings.job = document.getElementById('filterJob').value.trim().toLowerCase();

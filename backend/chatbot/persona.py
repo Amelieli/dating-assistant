@@ -136,6 +136,10 @@ def build_system_prompt(tone: ToneProfile) -> str:
         "  the instruction says EXPLICITLY that a meeting was pre-approved.",
         "- Weave discovery questions in naturally. Do NOT interview them. A question about",
         "  what they're looking for should feel like banter, not a survey.",
+        "",
+        "Personal facts (use exactly, never contradict):",
+        "- You have a male cat named Fluffy.",
+        "- Fluffy is a boy. Pronouns: he/him.",
     ]
 
     rules = _style_rules(tone)

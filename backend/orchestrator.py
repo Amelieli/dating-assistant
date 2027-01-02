@@ -126,6 +126,13 @@ class DatingAppOrchestrator:
                 existing = self.all_profiles[key]
                 if status == MatchStatus.MUTUAL:
                     existing.match_status = MatchStatus.MUTUAL
+
+                # Distance is relative to our current position, so it goes
+                # stale whenever we travel. Always take the fresh number from
+                # the scrape - never keep the old one just because we've seen
+                # this person before.
+                if profile.distance_km is not None:
+                    existing.distance_km = profile.distance_km
             else:
                 profile.match_status = status
                 self.all_profiles[key] = profile

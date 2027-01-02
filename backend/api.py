@@ -219,6 +219,7 @@ def hydrate_profiles():
                     height_cm=p.get("height_cm"),
                     smokes=p.get("smokes"),
                     drinks=p.get("drinks"),
+                    lists=p.get("lists") or [],
                 )
                 
                 # Add to orchestrator storage. A profile can arrive twice in one

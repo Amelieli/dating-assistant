@@ -29,9 +29,31 @@ class RankingConfig:
     must_be_verified: bool = False
     must_have_bio: bool = False
     must_have_photos: bool = True
-    
+
+    # Unknown-data policy.
+    # A missing field must not score better than a populated one: if `distance` is
+    # None the profile dodges the per-km penalty entirely and floats to the top.
+    # These charge a neutral cost for the unknown instead of granting a free pass.
+    unknown_distance_penalty: float = 12.0
+    unknown_smoking_penalty: float = 5.0
+    unknown_occupation_penalty: float = 2.0
+    unknown_education_penalty: float = 2.0
+
+    # Rewards profiles that actually carry information, so complete cards outrank
+    # blank ones. Scaled by how many of the tracked fields are present.
+    completeness_bonus: int = 15
+
     # Bonus weights (adjust these to tune ranking)
-    mutual_match_bonus: int = 25
+    # NOTE: mutual_match_bonus is intentionally 0.
+    # Ranking on "we already matched" is training on the label: the scorer is
+    # supposed to judge a profile from its content, and using the outcome to
+    # re-rank it just feeds your own past decisions back to you. Worse, the
+    # matches payload is thin (no distance/descriptors/interests), so those
+    # profiles dodge every unknown-penalty and a blank mutual can outrank a
+    # fully described person. Set this >0 only for a deliberate "resurface my
+    # matches" view, never for discovery ranking.
+    mutual_match_bonus: int = 0
+
     verified_bonus: int = 15
     has_bio_bonus: int = 8
     has_occupation_bonus: int = 5
@@ -91,6 +113,12 @@ def calculate_profile_score(profile: Dict[str, Any], config: RankingConfig) -> D
             score -= 30
             breakdown["distance"] = -30
             flags.append(f"Too far ({distance:.0f} km)")
+    elif config.unknown_distance_penalty:
+        # Unknown must cost more than the worst known distance in range, otherwise
+        # a blank profile beats a real one and the top of the list is all blanks.
+        score -= config.unknown_distance_penalty
+        breakdown["distance_unknown"] = -config.unknown_distance_penalty
+        flags.append("Distance unknown")
     
     # --- AGE ---
     age = profile.get("age")
@@ -127,6 +155,9 @@ def calculate_profile_score(profile: Dict[str, Any], config: RankingConfig) -> D
             score -= 25
             breakdown["smoker_penalty"] = -25
             flags.append("Smokes")
+    elif config.unknown_smoking_penalty:
+        score -= config.unknown_smoking_penalty
+        breakdown["smoking_unknown"] = -config.unknown_smoking_penalty
     
     # --- LIFESTYLE: DRINKING ---
     drinks = lifestyle.get("drinks") or profile.get("drinks")
@@ -146,6 +177,21 @@ def calculate_profile_score(profile: Dict[str, Any], config: RankingConfig) -> D
             flags.append("Uses drugs")
     
     # --- PROFILE COMPLETENESS ---
+    # Reward cards that carry information so a blank profile can never outrank a
+    # detailed one on the strength of its missing penalties alone.
+    completeness_fields = ("bio", "occupation", "education", "height_cm", "distance_km")
+    filled = sum(
+        1
+        for field in completeness_fields
+        if profile.get(field) not in (None, "", "unknown", [])
+    )
+    if config.completeness_bonus and filled:
+        completeness = round(config.completeness_bonus * filled / len(completeness_fields), 1)
+        score += completeness
+        breakdown["completeness"] = completeness
+        if filled == len(completeness_fields):
+            bonuses.append("Complete profile")
+
     # Bio
     bio = profile.get("bio", "")
     if bio and len(bio) > 20:
@@ -163,13 +209,19 @@ def calculate_profile_score(profile: Dict[str, Any], config: RankingConfig) -> D
         score += config.has_occupation_bonus
         breakdown["has_occupation"] = config.has_occupation_bonus
         bonuses.append("Has job listed")
-    
+    elif config.unknown_occupation_penalty:
+        score -= config.unknown_occupation_penalty
+        breakdown["occupation_unknown"] = -config.unknown_occupation_penalty
+
     # Education
     education = profile.get("education", "")
     if education and education.lower() not in ["unknown", ""]:
         score += config.has_education_bonus
         breakdown["has_education"] = config.has_education_bonus
         bonuses.append("Has education")
+    elif config.unknown_education_penalty:
+        score -= config.unknown_education_penalty
+        breakdown["education_unknown"] = -config.unknown_education_penalty
     
     # Height
     height = profile.get("height_cm")

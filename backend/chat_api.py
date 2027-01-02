@@ -74,11 +74,10 @@ def get_thread(person_id: str):
     endpoints key on the match id, so the join happens here.
     """
     try:
-        match_id = _match_id_for_person(person_id)
-        matches = ts.fetch_matches(count=100)
-        match = next((m for m in matches if m.get("id") == match_id), None)
+        match = ts.fetch_match(_match_id_for_person(person_id))
         if not match:
-            return _error("No match for that profile", 404)
+            # Tinder has no match for this person: we haven't swiped right yet.
+            return _error("You haven't swiped right on this profile yet", 404)
         return jsonify(_thread_payload(match, count=request.args.get("count", 3, type=int)))
     except Exception as exc:
         logger.error("get_thread failed: %s", exc)

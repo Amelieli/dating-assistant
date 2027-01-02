@@ -1,0 +1,549 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Dating Assistant - Article Tables</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: 'Segoe UI', -apple-system, BlinkMacSystemFont, sans-serif;
+            background: linear-gradient(135deg, #1a1a2e 0%, #16213e 100%);
+            color: #e4e4e7;
+            min-height: 100vh;
+            padding: 40px 20px;
+        }
+        
+        .container {
+            max-width: 1000px;
+            margin: 0 auto;
+        }
+        
+        h1 {
+            text-align: center;
+            font-size: 2.5rem;
+            margin-bottom: 10px;
+            background: linear-gradient(90deg, #a855f7, #6366f1);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+        }
+        
+        .subtitle {
+            text-align: center;
+            color: #9ca3af;
+            margin-bottom: 50px;
+            font-size: 1.1rem;
+        }
+        
+        .table-section {
+            margin-bottom: 50px;
+            background: rgba(255, 255, 255, 0.05);
+            border-radius: 16px;
+            padding: 30px;
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+        }
+        
+        h2 {
+            font-size: 1.5rem;
+            margin-bottom: 20px;
+            color: #a855f7;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+        
+        h2::before {
+            content: '';
+            display: inline-block;
+            width: 4px;
+            height: 24px;
+            background: linear-gradient(180deg, #a855f7, #6366f1);
+            border-radius: 2px;
+        }
+        
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 15px;
+        }
+        
+        th {
+            background: linear-gradient(90deg, #a855f7, #6366f1);
+            color: white;
+            padding: 14px 20px;
+            text-align: left;
+            font-weight: 600;
+            text-transform: uppercase;
+            font-size: 0.85rem;
+            letter-spacing: 0.5px;
+        }
+        
+        th:first-child {
+            border-radius: 8px 0 0 0;
+        }
+        
+        th:last-child {
+            border-radius: 0 8px 0 0;
+        }
+        
+        td {
+            padding: 14px 20px;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+        }
+        
+        tr:hover td {
+            background: rgba(168, 85, 247, 0.1);
+        }
+        
+        tr:last-child td:first-child {
+            border-radius: 0 0 0 8px;
+        }
+        
+        tr:last-child td:last-child {
+            border-radius: 0 0 8px 0;
+        }
+        
+        code {
+            background: rgba(99, 102, 241, 0.2);
+            padding: 2px 8px;
+            border-radius: 4px;
+            font-family: 'Fira Code', 'Consolas', monospace;
+            font-size: 0.9em;
+            color: #c4b5fd;
+        }
+        
+        .badge {
+            display: inline-block;
+            padding: 4px 12px;
+            border-radius: 20px;
+            font-size: 0.8rem;
+            font-weight: 600;
+        }
+        
+        .badge-numeric {
+            background: rgba(34, 197, 94, 0.2);
+            color: #4ade80;
+        }
+        
+        .badge-boolean {
+            background: rgba(59, 130, 246, 0.2);
+            color: #60a5fa;
+        }
+        
+        .badge-categorical {
+            background: rgba(249, 115, 22, 0.2);
+            color: #fb923c;
+        }
+        
+        .highlight-positive {
+            color: #4ade80;
+            font-weight: 600;
+        }
+        
+        .highlight-negative {
+            color: #f87171;
+            font-weight: 600;
+        }
+        
+        .score {
+            font-size: 1.2rem;
+            font-weight: 700;
+            color: #a855f7;
+        }
+        
+        .cluster-0 { border-left: 4px solid #ef4444; }
+        .cluster-1 { border-left: 4px solid #22c55e; }
+        .cluster-2 { border-left: 4px solid #3b82f6; }
+        .cluster-3 { border-left: 4px solid #eab308; }
+        .cluster-4 { border-left: 4px solid #8b5cf6; }
+        
+        .comparison-better {
+            background: rgba(34, 197, 94, 0.15);
+        }
+        
+        .comparison-worse {
+            background: rgba(239, 68, 68, 0.15);
+        }
+        
+        .footer {
+            text-align: center;
+            margin-top: 60px;
+            padding-top: 30px;
+            border-top: 1px solid rgba(255, 255, 255, 0.1);
+            color: #6b7280;
+        }
+        
+        .footer a {
+            color: #a855f7;
+            text-decoration: none;
+        }
+        
+        .footer a:hover {
+            text-decoration: underline;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>Dating Assistant</h1>
+        <p class="subtitle">Data Science Tables from the Medium Article</p>
+        
+        <!-- Table 1: Feature Extraction -->
+        <div class="table-section">
+            <h2>Feature Extraction</h2>
+            <p style="color: #9ca3af; margin-bottom: 15px;">10 features extracted from each dating profile for analysis</p>
+            <table>
+                <thead>
+                    <tr>
+                        <th>Feature</th>
+                        <th>Type</th>
+                        <th>Source</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <td><strong>Age</strong></td>
+                        <td><span class="badge badge-numeric">Numeric</span></td>
+                        <td>Calculated from <code>birth_date</code></td>
+                    </tr>
+                    <tr>
+                        <td><strong>Distance</strong></td>
+                        <td><span class="badge badge-numeric">Numeric</span></td>
+                        <td>API field (miles &rarr; km)</td>
+                    </tr>
+                    <tr>
+                        <td><strong>Height</strong></td>
+                        <td><span class="badge badge-numeric">Numeric</span></td>
+                        <td>Hidden in <code>selected_descriptors</code></td>
+                    </tr>
+                    <tr>
+                        <td><strong>Bio Length</strong></td>
+                        <td><span class="badge badge-numeric">Numeric</span></td>
+                        <td><code>len(bio)</code></td>
+                    </tr>
+                    <tr>
+                        <td><strong>Photo Count</strong></td>
+                        <td><span class="badge badge-numeric">Numeric</span></td>
+                        <td><code>len(photos)</code></td>
+                    </tr>
+                    <tr>
+                        <td><strong>Verified</strong></td>
+                        <td><span class="badge badge-boolean">Boolean</span></td>
+                        <td>Badge check</td>
+                    </tr>
+                    <tr>
+                        <td><strong>Smokes</strong></td>
+                        <td><span class="badge badge-categorical">Categorical</span></td>
+                        <td>Descriptor parsing</td>
+                    </tr>
+                    <tr>
+                        <td><strong>Drinks</strong></td>
+                        <td><span class="badge badge-categorical">Categorical</span></td>
+                        <td>Descriptor parsing</td>
+                    </tr>
+                    <tr>
+                        <td><strong>Has Job</strong></td>
+                        <td><span class="badge badge-boolean">Boolean</span></td>
+                        <td><code>jobs</code> array presence</td>
+                    </tr>
+                    <tr>
+                        <td><strong>Education</strong></td>
+                        <td><span class="badge badge-boolean">Boolean</span></td>
+                        <td><code>schools</code> array presence</td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+        
+        <!-- Table 2: Top Matches -->
+        <div class="table-section">
+            <h2>Top 3 Matches (By Algorithm Score)</h2>
+            <p style="color: #9ca3af; margin-bottom: 15px;">Profiles ranked by weighted scoring algorithm</p>
+            <table>
+                <thead>
+                    <tr>
+                        <th>Rank</th>
+                        <th>Name</th>
+                        <th>Score</th>
+                        <th>Why</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <td><strong>#1</strong></td>
+                        <td>Billy S.</td>
+                        <td><span class="score">127.0</span></td>
+                        <td>Mutual match + Verified + Complete profile</td>
+                    </tr>
+                    <tr>
+                        <td><strong>#2</strong></td>
+                        <td>Eric</td>
+                        <td><span class="score">125.2</span></td>
+                        <td>Mutual match + Verified</td>
+                    </tr>
+                    <tr>
+                        <td><strong>#3</strong></td>
+                        <td>John</td>
+                        <td><span class="score">125.0</span></td>
+                        <td>Mutual match + Verified</td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+        
+        <!-- Table 3: My Matches vs General Pool -->
+        <div class="table-section">
+            <h2>My Matches vs General Pool</h2>
+            <p style="color: #9ca3af; margin-bottom: 15px;">Comparing 18 mutual matches against 1,089 profiles who liked me</p>
+            <table>
+                <thead>
+                    <tr>
+                        <th>Metric</th>
+                        <th>My Matches</th>
+                        <th>General Pool</th>
+                        <th>Difference</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr class="comparison-better">
+                        <td><strong>Has Education Listed</strong></td>
+                        <td>83.3%</td>
+                        <td>52.0%</td>
+                        <td class="highlight-positive">+31.3%</td>
+                    </tr>
+                    <tr class="comparison-better">
+                        <td><strong>Verified Profile</strong></td>
+                        <td>77.8%</td>
+                        <td>68.0%</td>
+                        <td class="highlight-positive">+9.8%</td>
+                    </tr>
+                    <tr class="comparison-better">
+                        <td><strong>Average Bio Length</strong></td>
+                        <td>185 chars</td>
+                        <td>145 chars</td>
+                        <td class="highlight-positive">+40 chars</td>
+                    </tr>
+                    <tr>
+                        <td><strong>Average Height</strong></td>
+                        <td>184.4 cm</td>
+                        <td>N/A</td>
+                        <td>(6'0.5")</td>
+                    </tr>
+                    <tr>
+                        <td><strong>Average Age</strong></td>
+                        <td>39.9</td>
+                        <td>42.1</td>
+                        <td>-2.2 years</td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+        
+        <!-- Table 4: Five Archetypes -->
+        <div class="table-section">
+            <h2>The Five Archetypes of Dating App Users</h2>
+            <p style="color: #9ca3af; margin-bottom: 15px;">K-Means clustering revealed 5 distinct profile types</p>
+            <table>
+                <thead>
+                    <tr>
+                        <th>Cluster</th>
+                        <th>Archetype</th>
+                        <th>Size</th>
+                        <th>Avg Age</th>
+                        <th>Verified</th>
+                        <th>Bio Length</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr class="cluster-0">
+                        <td><strong>C0</strong></td>
+                        <td>Mature & Verified</td>
+                        <td>294</td>
+                        <td>44</td>
+                        <td>100%</td>
+                        <td>77 chars</td>
+                    </tr>
+                    <tr class="cluster-1">
+                        <td><strong>C1</strong></td>
+                        <td>Unverified Casual</td>
+                        <td>285</td>
+                        <td>40</td>
+                        <td>0%</td>
+                        <td>90 chars</td>
+                    </tr>
+                    <tr class="cluster-2">
+                        <td><strong>C2</strong></td>
+                        <td>Young & Verified</td>
+                        <td>223</td>
+                        <td>35</td>
+                        <td>100%</td>
+                        <td>100 chars</td>
+                    </tr>
+                    <tr class="cluster-3">
+                        <td><strong>C3</strong></td>
+                        <td>Moderate Effort</td>
+                        <td>180</td>
+                        <td>39</td>
+                        <td>90%</td>
+                        <td>166 chars</td>
+                    </tr>
+                    <tr class="cluster-4">
+                        <td><strong>C4</strong></td>
+                        <td>Detailed Profiles</td>
+                        <td>176</td>
+                        <td>43</td>
+                        <td>85%</td>
+                        <td>418 chars</td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+        
+        <!-- Table 5: Tech Stack -->
+        <div class="table-section">
+            <h2>Tech Stack</h2>
+            <p style="color: #9ca3af; margin-bottom: 15px;">Technologies powering the Dating Assistant</p>
+            <table>
+                <thead>
+                    <tr>
+                        <th>Component</th>
+                        <th>Technology</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <td><strong>API Interception</strong></td>
+                        <td><code>mitmproxy</code></td>
+                    </tr>
+                    <tr>
+                        <td><strong>Backend</strong></td>
+                        <td><code>Flask</code> + <code>Python</code></td>
+                    </tr>
+                    <tr>
+                        <td><strong>Data Processing</strong></td>
+                        <td><code>Pandas</code>, <code>NumPy</code></td>
+                    </tr>
+                    <tr>
+                        <td><strong>ML/Clustering</strong></td>
+                        <td><code>scikit-learn</code> (KMeans, PCA)</td>
+                    </tr>
+                    <tr>
+                        <td><strong>Visualization</strong></td>
+                        <td><code>Matplotlib</code></td>
+                    </tr>
+                    <tr>
+                        <td><strong>Feature Scaling</strong></td>
+                        <td><code>StandardScaler</code></td>
+                    </tr>
+                    <tr>
+                        <td><strong>Storage</strong></td>
+                        <td><code>SQLite</code> + <code>JSON</code></td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+        
+        <!-- Table 6: API Reverser Skill -->
+        <div class="table-section">
+            <h2>API Reverser Skill Capabilities</h2>
+            <p style="color: #9ca3af; margin-bottom: 15px;">The agentic skill built for API reverse engineering</p>
+            <table>
+                <thead>
+                    <tr>
+                        <th>Capability</th>
+                        <th>What It Does</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <td><strong>Proxy Setup</strong></td>
+                        <td>mitmproxy installation, configuration, flow capture</td>
+                    </tr>
+                    <tr>
+                        <td><strong>Phone Config</strong></td>
+                        <td>iPhone/Android proxy settings, finding local IP</td>
+                    </tr>
+                    <tr>
+                        <td><strong>SSL Certificates</strong></td>
+                        <td>The <em>critical</em> trust settings step everyone forgets</td>
+                    </tr>
+                    <tr>
+                        <td><strong>Flow Analysis</strong></td>
+                        <td>Python code to parse <code>.mitm</code> files, filter by host</td>
+                    </tr>
+                    <tr>
+                        <td><strong>Pattern Recognition</strong></td>
+                        <td>Detect pagination, auth headers, rate limits</td>
+                    </tr>
+                    <tr>
+                        <td><strong>Code Generation</strong></td>
+                        <td>Output working fetcher scripts from captured traffic</td>
+                    </tr>
+                    <tr>
+                        <td><strong>Troubleshooting</strong></td>
+                        <td>Debug 401s, 403s, cert errors, empty responses</td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+        
+        <!-- Table 7: Results -->
+        <div class="table-section">
+            <h2>Results After 6 Weeks</h2>
+            <p style="color: #9ca3af; margin-bottom: 15px;">Metrics from running the Dating Assistant</p>
+            <table>
+                <thead>
+                    <tr>
+                        <th>Metric</th>
+                        <th>Result</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <td><strong>Time Spent Swiping</strong></td>
+                        <td class="highlight-positive">Down 80%</td>
+                    </tr>
+                    <tr>
+                        <td><strong>Self-Awareness</strong></td>
+                        <td>Discovered sapiosexual tendencies via data</td>
+                    </tr>
+                    <tr>
+                        <td><strong>Acceptance Rate</strong></td>
+                        <td>1.6% (18 out of 1,089)</td>
+                    </tr>
+                    <tr>
+                        <td><strong>Quality of Matches</strong></td>
+                        <td>Now understand WHY I like who I like</td>
+                    </tr>
+                    <tr>
+                        <td><strong>Conversations Started</strong></td>
+                        <td class="highlight-positive">Up 3x</td>
+                    </tr>
+                    <tr>
+                        <td><strong>New Vocabulary</strong></td>
+                        <td>ENM, situationship, breadcrumbing, +47 more</td>
+                    </tr>
+                    <tr>
+                        <td><strong>Dates Scheduled</strong></td>
+                        <td>Data looks promising ;)</td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+        
+        <div class="footer">
+            <p>From the article: <strong>"I Built an AI Dating Assistant Because Swiping is Statistically Inefficient"</strong></p>
+            <p style="margin-top: 10px;">
+                <a href="https://github.com/Amelieli/dating-assistant">GitHub Repository</a>
+            </p>
+        </div>
+    </div>
+</body>
+</html>

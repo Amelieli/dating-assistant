@@ -4,13 +4,15 @@ Tinder API Fetcher v2 - With full headers and pagination for likes
 """
 
 import json
+import random
 import requests
 import time
 from datetime import datetime
 from pathlib import Path
 
 # Your auth token from mitmproxy
-AUTH_TOKEN = "830486d7-2612-4d69-bb17-bade2e572b7e"
+CREDS = json.loads(Path("tinder_creds.json").read_text())
+AUTH_TOKEN = CREDS["tinder_token"]
 
 # Tinder API base URL
 BASE_URL = "https://api.gotinder.com"
@@ -33,17 +35,66 @@ HEADERS = {
     "x-device-ram": "7",
 }
 
+# The web client's header set, taken from DevTools "Copy as cURL" on tinder.com.
+# The per-user profile endpoint rejects the iOS set above with a 401 but answers
+# these. Session values live in tinder_creds.json next to the token.
+WEB_SESSION_HEADERS = {
+    "persistent-device-id": "persistent_device_id",
+    "app-session-id": "app_session_id",
+    "user-session-id": "user_session_id",
+    "x-client-session": "x_client_session",
+}
 
-def fetch_endpoint(endpoint: str, method: str = "GET", data: dict = None) -> dict:
-    """Fetch data from a Tinder API endpoint."""
+def _session_elapsed_seconds() -> str:
+    """Integer seconds since the captured session was minted (app sends this)."""
+    captured = CREDS.get("captured")
+    if not captured:
+        return "0"
+    try:
+        minted = datetime.fromisoformat(captured)
+    except ValueError:
+        return "0"
+    delta = datetime.now() - minted
+    return str(max(0, int(delta.total_seconds())))
+
+
+WEB_HEADERS = {
+    "x-auth-token": AUTH_TOKEN,
+    "accept": "application/json",
+    "user-agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/153.0.0.0 Safari/537.36",
+    "platform": "web",
+    "tinder-version": "7.45.0",
+    "app-version": "1074500",
+    "origin": "https://tinder.com",
+    "referer": "https://tinder.com/",
+    "app-session-time-elapsed": _session_elapsed_seconds(),
+    "user-session-time-elapsed": _session_elapsed_seconds(),
+    **{header: CREDS[key] for header, key in WEB_SESSION_HEADERS.items() if key in CREDS},
+}
+
+# Statuses that mean Tinder is refusing this token, not just this one profile.
+ENRICH_ABORT_STATUSES = (401, 429)
+
+# Seconds between profile fetches: irregular and slow, like a person browsing.
+ENRICH_PAUSE_RANGE = (3.0, 6.0)
+
+
+def fetch_endpoint(endpoint: str, method: str = "GET", data: dict = None, headers: dict = None) -> dict:
+    """Fetch data from a Tinder API endpoint (web headers unless told otherwise).
+
+    The captured creds are a **web** session (platform: web + session ids), so
+    the iOS header set (HEADERS) is rejected 401 by the API. Default to the web
+    set to match the token we hold; pass headers= explicitly to override.
+    """
     url = f"{BASE_URL}{endpoint}"
+    headers = headers or WEB_HEADERS
     print(f"  {method} {endpoint}")
     
     try:
         if method == "GET":
-            response = requests.get(url, headers=HEADERS, timeout=30)
+            response = requests.get(url, headers=headers, timeout=30)
         else:
-            response = requests.post(url, headers=HEADERS, json=data, timeout=30)
+            response = requests.post(url, headers=headers, json=data, timeout=30)
         
         if response.status_code == 200 or response.status_code == 201:
             return response.json()
@@ -72,10 +123,10 @@ def fetch_fast_match_preview():
 
 def fetch_likes_you(page_token: str = None):
     """Fetch who liked you with pagination."""
-    endpoint = "/v2/fast-match"
+    endpoint = "/v2/fast-match?locale=en"
     if page_token:
-        # Use next_page_token format
-        endpoint += f"?page_token={page_token}"
+        # Server returns `next_page_token`; feed it straight back.
+        endpoint += f"&next_page_token={page_token}"
     return fetch_endpoint(endpoint)
 
 
@@ -88,8 +139,9 @@ def fetch_user_profile(user_id: str):
     """
     Fetch full profile data for a specific user.
     This gets the complete data including height, job, school, etc.
+    Sent as the web client: the iOS header set gets a 401 here.
     """
-    return fetch_endpoint(f"/user/{user_id}")
+    return fetch_endpoint(f"/user/{user_id}?locale=en", headers=WEB_HEADERS)
 
 
 def fetch_matches(page_token: str = None):
@@ -149,6 +201,45 @@ def fetch_all_likes(max_pages: int = 100):
     return all_likes
 
 
+def enrich_matches(matches: list) -> int:
+    """
+    Merge each match's full profile into its `person`, in place.
+
+    /v2/matches only returns a stub (name, bio, photos, birth date), so job,
+    school, city, height and distance have to come from the per-user endpoint.
+    Already-enriched matches are skipped, so an interrupted run can be resumed.
+    Stops at the first auth or rate-limit error instead of hammering a token
+    Tinder has started refusing. Returns how many matches were enriched.
+    """
+    enriched = 0
+
+    for i, match in enumerate(matches):
+        person = match.get("person", {})
+        user_id = person.get("_id")
+
+        if not user_id or match.get("_enriched"):
+            continue
+
+        print(f"  [{i+1}/{len(matches)}] Fetching {person.get('name', 'Unknown')}...")
+        full_profile = fetch_user_profile(user_id)
+
+        if full_profile.get("error") in ENRICH_ABORT_STATUSES:
+            print("    Tinder is refusing requests, stopping enrichment")
+            break
+
+        full_results = full_profile.get("results", {})
+        if full_results:
+            # Update person with full data, preserving existing fields
+            match["person"] = {**person, **full_results}
+            match["_enriched"] = True
+            enriched += 1
+
+        # Rate limit to avoid detection
+        time.sleep(random.uniform(*ENRICH_PAUSE_RANGE))
+
+    return enriched
+
+
 def fetch_all_matches(max_pages: int = 20, enrich_profiles: bool = True):
     """
     Fetch all matches with pagination.
@@ -186,24 +277,7 @@ def fetch_all_matches(max_pages: int = 20, enrich_profiles: bool = True):
     # Enrich matches with full profile data
     if enrich_profiles and all_matches:
         print(f"\nEnriching {len(all_matches)} match profiles with full data...")
-        for i, match in enumerate(all_matches):
-            person = match.get("person", {})
-            user_id = person.get("_id")
-            
-            if user_id:
-                print(f"  [{i+1}/{len(all_matches)}] Fetching {person.get('name', 'Unknown')}...")
-                full_profile = fetch_user_profile(user_id)
-                
-                if "error" not in full_profile:
-                    # Merge full profile into person data
-                    full_results = full_profile.get("results", {})
-                    if full_results:
-                        # Update person with full data, preserving existing fields
-                        match["person"] = {**person, **full_results}
-                        match["_enriched"] = True
-                
-                # Rate limit to avoid detection
-                time.sleep(1.5)
+        enrich_matches(all_matches)
     
     return all_matches
 

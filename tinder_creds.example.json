@@ -1,0 +1,7 @@
+{
+  "tinder_token": "<x-auth-token from DevTools on tinder.com>",
+  "x_client_session": "<x-client-session header>",
+  "app_session_id": "<app-session-id header>",
+  "user_session_id": "<user-session-id header>",
+  "persistent_device_id": "<persistent-device-id header>"
+}

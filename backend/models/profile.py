@@ -68,6 +68,9 @@ class Profile:
     # Metadata
     verified: bool = False
     match_percentage: Optional[float] = None  # Our computed similarity
+
+    # Raw Tinder lists the profile came from: likes, matches, recs, top_picks
+    lists: List[str] = field(default_factory=list)
     
     def __hash__(self):
         """Hash by app_id and source for deduplication."""
@@ -115,6 +118,7 @@ class Profile:
             "match_status": self.match_status.value,
             "verified": self.verified,
             "match_percentage": self.match_percentage,
+            "lists": self.lists,
             "last_seen": self.last_seen.isoformat(),
             "ethnicity": self.ethnicity,
             "height_cm": self.height_cm,
